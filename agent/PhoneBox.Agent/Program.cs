@@ -538,7 +538,8 @@ app.MapGet("/", () =>
     using var r = new StreamReader(s);
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
 });
-// The phone's panel (embedded at build time) for the live preview in the layout editor; local port only.
+// The phone's panel (embedded at build time) for the live preview in the layout editor, and for the browser panel on the
+// Wi-Fi port while it is on (#41; the gate serves these files there without a session, see BrowserPanel).
 app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
 {
     if (string.IsNullOrEmpty(file) && !req.Path.Value!.EndsWith('/')) return Results.Redirect("/panel/" + req.QueryString);

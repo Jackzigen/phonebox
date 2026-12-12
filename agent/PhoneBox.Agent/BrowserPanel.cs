@@ -154,11 +154,14 @@ public static class BrowserPanel
     /// Origin must be <c>https://</c> + the Host the request was sent to; Sec-Fetch-Site, when the browser sends it, must be
     /// <c>same-origin</c> (<c>same-site</c> is another port or name of the same site, <c>none</c> a typed address). Browsers
     /// from before Fetch Metadata (Safari before 16.4) send no Sec-Fetch-Site; their Origin, which no page can forge, then
-    /// decides, and a request with neither is a same-origin GET (an image, the live stream).
+    /// decides, and a GET with neither is a same-origin read (an image, the live stream). Anything else (a POST) must
+    /// carry Origin: every browser that runs the panel sends it on a fetch that writes, so a write without it is not the
+    /// panel's (it could be a form from another port of the same host in a browser without fetch metadata).
     /// </summary>
     internal static bool SameOrigin(Request r)
     {
         if (r.Origin != "" && !string.Equals(r.Origin, "https://" + r.HostHeader, StringComparison.OrdinalIgnoreCase)) return false;
+        if (r.Origin == "" && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return false;
         return r.SecFetchSite is null || r.SecFetchSite == "same-origin";
     }
 

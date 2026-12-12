@@ -353,6 +353,22 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", key, origin: null, site: null)));
     }
 
+    [Fact]
+    public async Task AWriteWithoutOriginIsRefused()
+    {
+        // every browser that runs the panel sends Origin on a fetch POST; without fetch metadata a write from another
+        // port of the same host would otherwise pass on the cookie alone
+        var key = Paired();
+        var code = Code();
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/push/x", key, origin: null, site: null)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, origin: null, site: null,
+            body: "{\"code\":\"" + code + "\"}")));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, origin: null, site: "same-origin",
+            body: "{\"code\":\"" + code + "\"}")));
+        Assert.Equal(1, _sessions.Count); // only the one paired above
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, site: null, body: "{\"code\":\"" + code + "\"}")));
+    }
+
     [Theory]
     [InlineData("/api/console")]
     [InlineData("/api/clipboard/clear")]
@@ -562,6 +578,20 @@ public sealed class BrowserPanelUnitTests
         var json = System.Text.Json.JsonSerializer.Serialize(cfg.ToPublic());
         Assert.DoesNotContain("tailnet", json);
         Assert.DoesNotContain("browserPanel", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("www/manifest.webmanifest")]
+    [InlineData("www/icon-180.png")]
+    [InlineData("www/icon-192.png")]
+    [InlineData("www/icon-512.png")]
+    [InlineData("www/browser.js")]
+    [InlineData("www/locale-zz-browser-panel.js")]
+    public void TheBrowserPanelsFilesAreEmbedded(string resource)
+    {
+        using var s = AppPaths.Resource(resource);
+        Assert.NotNull(s);
+        Assert.True(s!.ReadByte() >= 0);
     }
 
     [Fact]

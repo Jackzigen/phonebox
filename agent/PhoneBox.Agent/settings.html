@@ -3627,7 +3627,7 @@ async function loadBrowsers() {
       try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' }); } catch (_) { }
       loadBrowsers();
     } }, t('s.browser.revoke'))))
-    : [h('p', { class: 'hint' }, t('s.browser.none'))]));
+    : [h('p', { class: 'hint', 'data-i18n': 's.browser.none' }, t('s.browser.none'))]));
   return r;
 }
 async function addBrowser() {

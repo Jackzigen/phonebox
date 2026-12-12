@@ -83,9 +83,16 @@ export function startBrowserPanel({ api, headers, t }) {
   document.addEventListener('visibilitychange', keepAwake);
   // some browsers grant the lock only after a tap
   document.addEventListener('pointerdown', keepAwake, { passive: true });
-  fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers })
-    .then((r) => { if (r.status === 401) pairingScreen(api, t); })
-    .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });
+  // asked at the start and again every minute: a browser revoked in Settings, or a cookie the browser dropped, shows
+  // the pairing screen instead of "PC not connected" for good
+  const check = () => {
+    if (document.getElementById('browserPair') || document.hidden) return;
+    fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers })
+      .then((r) => { if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t); })
+      .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });
+  };
+  check();
+  setInterval(check, 60_000);
 }
 
 /** True when a web-page widget's address is on this page's own origin: in a browser it would share the panel's session. */
