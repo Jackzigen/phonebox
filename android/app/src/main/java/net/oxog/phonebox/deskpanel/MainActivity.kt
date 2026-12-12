@@ -186,6 +186,7 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var standbyPlugged = true     // USB charge state: the "power" criterion, and probe timing
     @Volatile private var standbyHostAlive = true   // what standby acts on; reconciled by standbyTick
     @Volatile private var standbyFromAgent = false  // have we read display.standby from the agent yet?
+    @Volatile private var standbyHostLocked = false // the agent says the computer's session is locked (Windows lock option)
     @Volatile private var standbyLostSince = 0L     // elapsedRealtime of the first absence; 0 while alive
     @Volatile private var standbyDestroyed = false  // onDestroy ran: late callbacks must not reschedule or probe
     @Volatile private var standbyAgentWakeAt = 0L   // elapsedRealtime of the last panel start the agent marked as its standby wake; 0 = none
@@ -237,6 +238,19 @@ class MainActivity : Activity(), SensorEventListener {
                 // Standby is enabled: start monitoring.
                 standbyStartMonitoring()
             }
+        }
+    }
+
+    /** The agent's "follow the computer lock" (Windows): while the session is locked the computer counts as absent, so
+     *  standby releases the screen after its grace period; unlocking retakes the hold. Only matters with standby on. */
+    private fun applyHostLocked(locked: Boolean) {
+        if (standbyDestroyed || locked == standbyHostLocked) return
+        standbyHostLocked = locked
+        Log.i("PhoneBox", "power standby: the computer is ${if (locked) "locked" else "unlocked"}")
+        if (standbyMode == "off") return
+        standbyHandler.post {
+            standbyHandler.removeCallbacks(standbyTick)
+            standbyHandler.post(standbyTick)   // an edge is worth an immediate look, either way round
         }
     }
 
@@ -354,7 +368,7 @@ class MainActivity : Activity(), SensorEventListener {
      * the panel. Coming back online retakes the hold and wakes the panel by itself.
      */
     private fun standbyReconcile() {
-        val absent = when (standbyMode) {
+        val absent = standbyHostLocked || when (standbyMode) {
             "power" -> !standbyPlugged
             // measured: some devices never roll USB_STATE/battery back after their hub port loses VBUS (3T on
             // Lineage 18.1 kept reporting connected=true, configured=true and USB powered=true for a full
@@ -1272,6 +1286,12 @@ class MainActivity : Activity(), SensorEventListener {
         fun setStandby(key: String, mode: String, graceSec: Int) {
             if (!ok(key)) return
             applyStandbySetting(mode, graceSec)
+        }
+
+        @JavascriptInterface
+        fun setHostLocked(key: String, locked: Boolean) {
+            if (!ok(key)) return
+            applyHostLocked(locked)
         }
 
         @JavascriptInterface

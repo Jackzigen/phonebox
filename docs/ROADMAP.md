@@ -44,12 +44,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
   link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
   it can't carry the certificate fingerprint.
-- **Follow the computer lock, sleep and resume on Windows** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
-  the macOS lock option on Windows too, off by default, over adb on the phone chosen in **Phone to use** only: lock
-  sleeps it, unlock wakes it and brings the panel forward; suspend sends one best-effort sleep key, and resume wakes
-  again a phone the agent put to sleep itself (after unlock when the lock option is on). Never past a secure lock
-  screen. Shutdown stays with Standby `data`: no process starts once the session is ending (#179). Over Wi-Fi, with
-  Standby on, a locked session makes the panel drop its screen hold until unlock.
 - **Notifications: unread count** ([#991](https://github.com/ersinkoc/phonebox/issues/991)): one "last seen" time stored
   with the notes on the phone; a count in the widget title and a dot on unread notes, read after about 3 s on the open
   page (screen on, no night screen) or a tap; notes stored before the update count as read. A widget option, off by
