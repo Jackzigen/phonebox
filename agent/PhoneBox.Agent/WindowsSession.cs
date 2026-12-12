@@ -26,12 +26,16 @@ internal interface ISessionEventSource : IDisposable
 /// <summary>The phone the user chose in "Phone to use" (over adb), as far as the session follower may touch it.</summary>
 internal interface IChosenPhones
 {
-    /// <summary>Sends the sleep key to the chosen phones (only <paramref name="only"/> when given). Returns the adb serials that took it.</summary>
+    /// <summary>
+    /// Sends the sleep key to the chosen phones (only <paramref name="only"/> when given). Phones are named by the id that
+    /// stays with them across connections (<see cref="AdbReverse.StableIdOf"/>). Returns the ids that took the key.
+    /// </summary>
     Task<string[]> SleepAsync(IReadOnlyCollection<string>? only, CancellationToken ct);
 
     /// <summary>
-    /// Wakes these phones where they are still the chosen one: wake key, step over a swipe-only lock screen, panel in front.
-    /// Returns the serials that need no further try (woken, gone, or no longer the chosen phone); the others stay pending.
+    /// Wakes these phones where they are connected and still the chosen one: wake key, step over a swipe-only lock screen,
+    /// panel in front. Returns the ids that need no further try (woken, or no phone is chosen any more); a phone that is not
+    /// connected right now (a USB phone is often still re-enumerating after a resume) or did not answer stays pending.
     /// </summary>
     Task<string[]> WakeAsync(IReadOnlyCollection<string> serials, CancellationToken ct);
 }
@@ -50,21 +54,28 @@ internal sealed class WindowsSessionPolicy(Func<bool> enabled, Func<bool> ending
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HashSet<string> _slept = [];
     private bool _locked, _suspended;
+    private int _retrying;
 
     /// <summary>How long a resume waits for a lock that Windows raises right after it, before waking the phone.</summary>
     public TimeSpan ResumeSettle { get; init; } = TimeSpan.FromSeconds(2);
     /// <summary>How long the suspend's sleep key may take: Windows goes to sleep without waiting for the agent.</summary>
     public TimeSpan SuspendBudget { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// When a wake did not reach every phone (a USB phone still re-enumerating after a resume, an adb call that failed), it is
+    /// tried again after each of these waits, while the session stays unlocked and awake; the next unlock or resume tries
+    /// again too. Without a signal nothing else wakes a phone that is still pending.
+    /// </summary>
+    public TimeSpan[] RetryDelays { get; init; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
 
     public bool Locked { get { lock (_state) return _locked; } }
-    /// <summary>The adb serials this follower put to sleep and has not woken yet.</summary>
+    /// <summary>The phones (ids, see <see cref="IChosenPhones"/>) this follower put to sleep and has not woken yet.</summary>
     public string[] Slept { get { lock (_state) return [.. _slept]; } }
 
     /// <summary>
     /// For the panel: the option is on and the session is locked. With Standby on the panel then lets go of its screen hold
     /// (no key events are involved, so this also covers a phone that adb cannot reach) until the session unlocks.
     /// </summary>
-    public bool HoldsPanelDark => enabled() && !ending() && Locked;
+    public bool HoldsPanelDark => enabled() && Locked; // also while the session ends: the panel must not retake its hold then
 
     private bool Active => enabled() && !ending();
 
@@ -148,6 +159,12 @@ internal sealed class WindowsSessionPolicy(Func<bool> enabled, Func<bool> ending
 
     private async Task WakeSleptAsync(CancellationToken ct)
     {
+        await TryWakeAsync(ct);
+        if (Slept.Length > 0) StartRetries(ct);
+    }
+
+    private async Task TryWakeAsync(CancellationToken ct)
+    {
         string[] pending;
         lock (_state) pending = [.. _slept];
         if (pending.Length == 0) return;
@@ -160,6 +177,32 @@ internal sealed class WindowsSessionPolicy(Func<bool> enabled, Func<bool> ending
         {
             log.LogWarning(ex, "Could not wake the phone after the computer's unlock");
         }
+    }
+
+    /// <summary>Tries the phones that are still pending again, a few times and then no more (the next signal starts over).</summary>
+    private void StartRetries(CancellationToken ct)
+    {
+        if (RetryDelays.Length == 0 || Interlocked.CompareExchange(ref _retrying, 1, 0) != 0) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                foreach (var delay in RetryDelays)
+                {
+                    await Task.Delay(delay, ct);
+                    await _gate.WaitAsync(ct);
+                    try
+                    {
+                        if (!Active || !Awake() || Slept.Length == 0) return;
+                        await TryWakeAsync(ct);
+                        if (Slept.Length == 0) return;
+                    }
+                    finally { _gate.Release(); }
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally { Interlocked.Exchange(ref _retrying, 0); }
+        }, CancellationToken.None);
     }
 }
 

@@ -678,14 +678,17 @@ to use** only; with no phone chosen it does nothing.
 - **Lock** puts the phone to sleep; **unlock** wakes it and brings the panel forward. A swipe-only lock screen is
   stepped over; a PIN, pattern or password lock screen is never passed, and still asks you.
 - **Sleep:** when the computer suspends, PhoneBox sends one best-effort sleep key to the phone. When it resumes, the phone
-  is woken again, after the unlock if Windows locks the session on resume.
+  is woken again, after the unlock if Windows locks the session on resume. A USB phone that is still reconnecting then
+  is tried again for about a minute.
 - Only a phone PhoneBox put to sleep itself is woken. A phone that connects while the session is locked goes to sleep
   instead of lighting up.
 - **Shutdown, restart and sign-out** stay with [Power standby](#power-standby) (*Sleep when the agent stops
   answering*): once Windows starts ending the session no process may start (adb would fail with 0xc0000142, #179), so
   no key is sent then; the panel lets go of the screen when the agent stops answering.
-- With **Power standby** on, a locked session also makes the panel let go of its screen hold (after the standby grace)
-  until you unlock, which needs no key event; the phone's own screen timeout then turns it off.
+- With **Power standby** on, a locked session also makes the panel of that phone let go of its screen hold (after the
+  standby grace) until you unlock, which needs no key event; the phone's own screen timeout then turns it off. Power
+  standby is only available to the phone chosen in **Phone to use** over USB or Wi-Fi ADB, so a panel that connects
+  only over the agent's Wi-Fi port is not covered.
 
 ## Wake-on-LAN
 

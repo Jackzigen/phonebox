@@ -133,6 +133,7 @@ export let lastTouch = Date.now();
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
 let lastFrameTouch = 0;           // Custom HTML touches also pause rotation, but don't defer rule switches
 export let wakeUntil = 0;
+let hostLockedSent = false;      // what the standby code of the app was last told about the computer's lock
 export let rulesPaused = null;    // unix ms until which the agent's rules are paused
 export let nightOn = null;
 let refreshBatteryReminder;
@@ -4673,7 +4674,10 @@ export function applyState(s, replayGen = null) {
   if (ruleHold && Array.isArray(s.rules) && !s.rules.includes(ruleHold.rule) && Date.now() - ruleHold.at > 8000) requestBack(ruleHold.rule);
   rulesPaused = s.rulesPaused || null;
   // Windows "follow the computer lock": a locked session lets a standby panel release its screen hold until it unlocks
-  try { bridge?.setHostLocked?.(s.sessionLocked === true); } catch (_) {}
+  if ((s.sessionLocked === true) !== hostLockedSent) {
+    hostLockedSent = s.sessionLocked === true;
+    try { bridge?.setHostLocked?.(hostLockedSent); } catch (_) {}
+  }
   if (!$('overview').hidden) renderRulesBtn();
   {
     const pc = s.pc;

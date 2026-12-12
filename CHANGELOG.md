@@ -20,7 +20,7 @@
   wakes again a phone PhoneBox put to sleep itself (after the unlock when Windows locks on resume). A PIN, pattern or
   password lock screen is never passed, and nothing is started once Windows is ending the session (#179), so shutdown
   stays with Power standby. With Power standby on, a locked session also makes the panel let go of its screen hold until
-  you unlock. Asked in #997 by [snipeTR](https://github.com/snipeTR).
+  you unlock (for the phone Power standby acts on). Asked in #997 by [snipeTR](https://github.com/snipeTR).
 
 ## 0.11.1 — 2026-12-12
 

@@ -44,6 +44,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
   link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
   it can't carry the certificate fingerprint.
+- **Follow the computer lock: panels on the Wi-Fi port** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
+  Power standby only acts on the phone chosen in **Phone to use** (USB or Wi-Fi ADB), so a panel that connects only
+  over the agent's Wi-Fi port keeps its screen on while Windows is locked. Letting standby reach such a panel, with the
+  lock as one more reason to release the screen hold, needs its own gating and is not part of the lock option shipped.
 - **Notifications: unread count** ([#991](https://github.com/ersinkoc/phonebox/issues/991)): one "last seen" time stored
   with the notes on the phone; a count in the widget title and a dot on unread notes, read after about 3 s on the open
   page (screen on, no night screen) or a tap; notes stored before the update count as read. A widget option, off by
