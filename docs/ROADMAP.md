@@ -26,10 +26,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   scope if a report shows the newest entry isn't the one it uses ([#1562](https://github.com/ersinkoc/phonebox/pull/1562)); the minor review notes on the
   Command Code quota ([#1514](https://github.com/ersinkoc/phonebox/pull/1514)) and Cline sessions ([#1545](https://github.com/ersinkoc/phonebox/pull/1545)) that were left for later.
 
-- **Kiosk page for older devices:** a panel that runs in an older browser or tablet, with a paired key that can only
-  do what the panel needs ([#41](https://github.com/ersinkoc/phonebox/issues/41); reference
-  [#43](https://github.com/ersinkoc/phonebox/pull/43); Android 4.4.4 in [#1487](https://github.com/ersinkoc/phonebox/issues/1487)
-  and old iPads in [#222](https://github.com/ersinkoc/phonebox/issues/222)). The native Android app keeps its Android 5.0 minimum.
+- **Panel for older browsers:** the browser panel ([#41](https://github.com/ersinkoc/phonebox/issues/41)) needs a
+  current browser (modules, `?.`, container queries). A lite build for older ones, such as Android 4.4.4
+  ([#1487](https://github.com/ersinkoc/phonebox/issues/1487)) and old iPads
+  ([#222](https://github.com/ersinkoc/phonebox/issues/222)), is still open (reference: the kiosk-lite build in
+  [#43](https://github.com/ersinkoc/phonebox/pull/43)). The native Android app keeps its Android 5.0 minimum.
 - **Plugin system:** community widgets ([#40](https://github.com/ersinkoc/phonebox/issues/40); reference
   [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
   from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.

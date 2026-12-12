@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Browser panel (#41)**: the panel in any browser, without the app: an iPhone or iPad in Safari, an old tablet, a
+  desktop browser. Turn on **Settings › General › Wi-Fi & Tailscale › Browser panel** (off by default), click **Add a
+  browser** and open the address it shows on the other device, then type the one-time code (once, 5 minutes). Each
+  browser gets a key of its own in an HttpOnly, Secure, SameSite=Strict cookie, listed in Settings with **Revoke**;
+  the agent keeps only its hash. Requests must come from the panel's own origin and name one of this computer's
+  addresses (or a name you add, such as the Tailscale name for `tailscale serve`), and a browser reaches fewer paths
+  than the phone (no terminal, trackpad, dictation, clipboard, webhooks or pairing). The panel can be added to the
+  home screen (web app manifest, Apple tags) and keeps the screen on while shown. A Web page widget on the panel's
+  own address is not shown in a browser. See the [guide](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer).
+
 ## 0.11.1 — 2026-12-12
 
 **New widget:** Phone queue, in the Control Deck category: the play queue of the music app on the panel phone
