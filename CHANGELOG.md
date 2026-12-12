@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Rules: not, all / any, and a hold (#943)**: a rule can have more than one condition. **+ Condition** in Settings ›
+  Rules makes a group that holds when **all** of its conditions hold, or **any** of them; **+ Group** nests a group
+  inside a group, up to three levels (20 conditions per rule), and **not** turns a condition or a group around. A new
+  **Hold** option keeps a rule active N seconds after its condition ends (0 by default: the usual 4 s). Nested
+  conditions turn on what they read (the microphone and camera state, the CPU temperature, Trello, mail, websites) as
+  a rule's own condition does. Existing rules load and save unchanged. Settings refuse an unknown condition, an empty
+  group, groups nested too deep or too many conditions; a file edited by hand with such a rule loads it turned off.
+  Asked in #943 by [IzhanGV](https://github.com/IzhanGV).
+- **Rules: a release value for pushed numbers (#242)**: a pushed value above, at least, below or at most a number can
+  release at another one, so a value hovering around the limit does not flap: *above 35, release at 32*. The editor
+  marks a release value on the wrong side of the threshold, and settings refuse it. This completes #242 (the "no
+  update for N seconds" condition and `>=` / `<=` came in 0.9.21). Asked in #242 by [menes97](https://github.com/menes97).
 - **Browser panel (#41)**: the panel in any browser, without the app: an iPhone or iPad in Safari, an old tablet, a
   desktop browser. Turn on **Settings › General › Wi-Fi & Tailscale › Browser panel** (off by default), click **Add a
   browser** and open the address it shows on the other device, then type the one-time code (once, 5 minutes). Each
