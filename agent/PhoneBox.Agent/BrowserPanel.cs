@@ -272,22 +272,116 @@ public sealed class BrowserSessions
     private readonly Dictionary<string, long> _savedSeen = new(StringComparer.Ordinal);
     private readonly string? _path;
 
-    public BrowserSessions(string? path = null)
+    /// <summary>A browsers.json larger than this is not read (32 browsers take well under 10 KB).</summary>
+    internal const long MaxFileBytes = 256 * 1024;
+
+    private readonly ILogger? _log;
+    private bool _saveBlocked;
+    private bool _saveFailureLogged;
+
+    /// <summary>
+    /// Loads <paramref name="path"/>. A file that is empty, not JSON, not a list, too large or unreadable is treated as "no
+    /// paired browsers": it is logged once and kept aside as <c>browsers.json.bad</c> (never deleted), and the next save
+    /// writes a fresh file. A list with some bad entries keeps the good ones and a copy of the original aside. Nothing in
+    /// here can throw: the agent must start, and answer requests, whatever is in the file.
+    /// </summary>
+    public BrowserSessions(string? path = null, ILogger? log = null)
     {
         _path = path;
+        _log = log;
         if (path is null) return;
+        try { Load(path); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Block(path, "unreadable (" + e.GetType().Name + ")"); }
+    }
+
+    private void Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            if (Directory.Exists(path)) Block(path, "a folder");
+            return;
+        }
         AppPaths.RestrictToOwner(path);
+        var accepted = new List<Entry>();
+        var skipped = 0;
+        string? problem = null;
         try
         {
-            if (File.Exists(path) && JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), Json) is { } saved)
-                foreach (var e in saved.Take(MaxBrowsers))
-                    if (e is not null && e.Id.Length is > 0 and <= 32 && e.KeyHash.Length == 64)
+            if (new FileInfo(path).Length > MaxFileBytes) problem = "larger than " + MaxFileBytes / 1024 + " KB";
+            else
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.ValueKind != JsonValueKind.Array) problem = "not a list of browsers";
+                else
+                {
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var element in doc.RootElement.EnumerateArray())
                     {
-                        _entries.Add(e);
-                        _savedSeen[e.Id] = e.LastSeen;
+                        if (accepted.Count >= MaxBrowsers) { skipped++; continue; }
+                        var e = Valid(element);
+                        if (e is null || !seen.Add(e.Id)) skipped++;
+                        else accepted.Add(e);
                     }
+                }
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (JsonException) { problem = "empty or not valid JSON"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem = "unreadable (" + e.GetType().Name + ")"; }
+        if (problem is null && skipped == 0)
+        {
+            foreach (var e in accepted) { _entries.Add(e); _savedSeen[e.Id] = e.LastSeen; }
+            return;
+        }
+        if (problem is null)
+        {
+            // Some entries are bad: keep the good ones, keep the original aside, then write the cleaned list once so the
+            // next start does not copy again.
+            var kept = KeepAside(path, move: false);
+            _log?.LogWarning("browser panel: {Skipped} unusable entries in {File}; kept the rest, original saved as {Bad}", skipped, path, kept ?? "(could not be saved, file left as it is)");
+            foreach (var e in accepted) { _entries.Add(e); _savedSeen[e.Id] = e.LastSeen; }
+            if (kept is null) _saveBlocked = true; else Save();
+            return;
+        }
+        Block(path, problem);
+    }
+
+    /// <summary>The entry if every field is the right type and size, else null (the name is cleaned like a new one).</summary>
+    private static Entry? Valid(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return null;
+        try
+        {
+            var e = element.Deserialize<Entry>(Json);
+            if (e?.Id is not { Length: > 0 and <= 32 } || e.KeyHash is not { Length: 64 }) return null;
+            e.Name = BrowserPanel.CleanName(e.Name);
+            return e;
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException) { return null; }
+    }
+
+    /// <summary>The whole file is unusable: no browsers, the file moved aside, saving works on a fresh file. If it cannot
+    /// be moved, saving stays off for this run so the file is never overwritten.</summary>
+    private void Block(string path, string problem)
+    {
+        var kept = KeepAside(path, move: true);
+        _log?.LogWarning("browser panel: {File} is {Problem}; treating it as no paired browsers, kept as {Bad}", path, problem, kept ?? "(could not be moved, pairings of this run will not be saved)");
+        if (kept is null) _saveBlocked = true;
+    }
+
+    /// <summary>Moves (or copies) the file to browsers.json.bad, or to a numbered name when that is taken, so an earlier
+    /// bad file is never overwritten. Null when that fails.</summary>
+    private static string? KeepAside(string path, bool move)
+    {
+        try
+        {
+            var bad = path + ".bad";
+            for (var n = 2; File.Exists(bad) || Directory.Exists(bad); n++) bad = path + ".bad." + n;
+            if (Directory.Exists(path)) { if (move) Directory.Move(path, bad); else return null; }
+            else if (move) File.Move(path, bad);
+            else File.Copy(path, bad);
+            return bad;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -356,13 +450,19 @@ public sealed class BrowserSessions
 
     private void Save()
     {
-        if (_path is not { } path) return;
+        if (_path is not { } path || _saveBlocked) return;
         try
         {
             var tmp = path + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(_entries, Json));
             File.Move(tmp, path, overwrite: true);
+            _saveFailureLogged = false;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            if (_saveFailureLogged) return;
+            _saveFailureLogged = true;
+            _log?.LogWarning("browser panel: could not save {File} ({Error}); the paired browsers are kept for this run only", path, e.GetType().Name);
+        }
     }
 }

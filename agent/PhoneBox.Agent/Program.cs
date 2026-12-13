@@ -382,7 +382,7 @@ app.MapGet("/api/latency", () => Results.Json(timings.Summary()));
 // port). See RequestGate.
 // The browser panel's paired browsers (browsers.json, see BrowserPanel.cs) and the names a browser may use for this
 // computer, read again every 30 seconds (listing the network adapters on every request would be slow).
-var browserSessions = new BrowserSessions(Path.Combine(configDir, "browsers.json"));
+var browserSessions = new BrowserSessions(Path.Combine(configDir, "browsers.json"), app.Logger);
 var browserCodes = PairingCodes.ForBrowsers();
 Tuple<long, IReadOnlySet<string>, LanConfig>? browserHosts = null;
 IReadOnlySet<string> BrowserOwnHosts()
