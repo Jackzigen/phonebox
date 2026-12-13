@@ -106,5 +106,56 @@ public class KeySenderTests
     [InlineData("café", false)]
     [InlineData("🦊", false)]
     public void YdotoolTypesOnlyWhatItCanTypeInFull(string text, bool ok) => Assert.Equal(ok, KeySender.YdotoolCanType(text));
+
+    // #1662: Shift and Option vanish on the number row: System Events' keystroke types the digit without the
+    // modifier, so a digit combo with modifiers goes out as the key code of the same physical key
+    [Theory]
+    [InlineData("1", 18)]
+    [InlineData("2", 19)]
+    [InlineData("3", 20)]
+    [InlineData("4", 21)]
+    [InlineData("5", 23)]
+    [InlineData("6", 22)]
+    [InlineData("7", 26)]
+    [InlineData("8", 28)]
+    [InlineData("9", 25)]
+    [InlineData("0", 29)]
+    public void MacDigitKeysHaveKeyCodes(string key, int code) => Assert.Equal(code, KeySender.MacDigitKeyCode(key));
+
+    [Fact]
+    public void MacShiftAndOptionSurviveOnNumberRow()
+    {
+        var scripts = new List<string>();
+        KeySender.TestOsa = s => { scripts.Add(s); return true; };
+        try
+        {
+            KeySender.SendCombo(KeySender.Parse("shift+1")[0]);
+            KeySender.SendCombo(KeySender.Parse("alt+shift+1")[0]);
+            KeySender.SendCombo(KeySender.Parse("ctrl+5")[0]);
+            Assert.Equal(
+                [
+                    "tell application \"System Events\" to key code 18 using {shift down}",
+                    "tell application \"System Events\" to key code 18 using {option down, shift down}",
+                    "tell application \"System Events\" to key code 23 using {control down}",
+                ], scripts);
+        }
+        finally { KeySender.TestOsa = null; }
+    }
+
+    // what works today stays as it is: plain digits and letters keep the layout-resolved keystroke
+    [Fact]
+    public void MacPlainDigitAndLetterCombosKeepTheirKeystroke()
+    {
+        var scripts = new List<string>();
+        KeySender.TestOsa = s => { scripts.Add(s); return true; };
+        try
+        {
+            KeySender.SendCombo(KeySender.Parse("1")[0]);
+            KeySender.SendCombo(KeySender.Parse("shift+q")[0]);
+            Assert.Contains("keystroke \"1\"", scripts[0]);
+            Assert.Contains("keystroke \"q\" using {shift down}", scripts[1]);
+        }
+        finally { KeySender.TestOsa = null; }
+    }
 #endif
 }

@@ -437,6 +437,10 @@ public static class KeySender
         if (key is null) throw new InvalidOperationException("only modifier keys given");
         else if (Special.TryGetValue(key, out var sp)) action = $"key code {sp.Mac}";
         else if (key[0] == 'f' && key.Length > 1) action = $"key code {MacF(int.Parse(key[1..]))}";
+        else if (key.Length == 1 && char.IsAsciiDigit(key[0]) && mods.Count > 0)
+            // #1662: System Events resolves "1" to a character and drops Shift/Option, so a shortcut loses the
+            // modifier on the number row; the key code presses the same physical key on every layout's top row
+            action = $"key code {MacDigitKeyCode(key)}";
         else action = $"keystroke \"{key}\"";
         Osa($"tell application \"System Events\" to {action}{using_}");
     }
@@ -454,8 +458,19 @@ public static class KeySender
         13 => 105, 14 => 107, 15 => 113, 16 => 106, 17 => 64, 18 => 79, 19 => 80, 20 => 90, _ => throw new InvalidOperationException($"F{n} cannot be sent on macOS"),
     };
 
+    /// <summary>US key codes of the number-row digits, for combos whose System Events keystroke would drop Shift/Option (#1662).</summary>
+    internal static int MacDigitKeyCode(string key) => key switch
+    {
+        "0" => 29, "1" => 18, "2" => 19, "3" => 20, "4" => 21, "5" => 23, "6" => 22, "7" => 26, "8" => 28, "9" => 25,
+        _ => throw new InvalidOperationException($"{key} has no key code on macOS"),
+    };
+
+    /// <summary>Sink for the tests: records the AppleScript instead of running osascript; false would mean the computer refused.</summary>
+    internal static Func<string, bool>? TestOsa;
+
     private static void Osa(string script)
     {
+        if (TestOsa is { } sink) { sink(script); return; }
         if (Sh.RunWithTimeout(5000, "osascript", "-e", script) is null)
             throw new InvalidOperationException(AccessibilityHint);
     }
