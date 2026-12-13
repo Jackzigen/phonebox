@@ -419,11 +419,13 @@ class MainActivity : Activity(), SensorEventListener {
      *  do not wait for the next fallback tick either - reconcile right away, so the keyguard that the
      *  agent's KEYCODE_WAKEUP left standing is dismissed within a second instead of within standbyPollMs.
      *  Mode "power" keys off the charge state: an answer proves nothing there, and posting anyway
-     *  would feed a probe-tick-probe hot loop whenever the agent answers over Wi-Fi with the cable out. */
+     *  would feed a probe-tick-probe hot loop whenever the agent answers over Wi-Fi with the cable out.
+     *  Neither does a locked computer: it keeps the verdict absent, so the same loop would run until it unlocks
+     *  (the unlock edge posts its own tick). See StandbyPolicy.tickOnHostAnswer. */
     private fun markHostAnswer() {
         if (standbyDestroyed) return
         standbyAgentDataAt = SystemClock.elapsedRealtime()
-        if (!standbyHostAlive && standbyMode == "data") {
+        if (StandbyPolicy.tickOnHostAnswer(standbyMode, standbyHostAlive, standbyHostLocked)) {
             standbyHandler.removeCallbacks(standbyTick)
             standbyHandler.post(standbyTick)
         }

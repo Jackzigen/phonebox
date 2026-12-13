@@ -14,6 +14,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   track when the queue is redrawn; scroll to the playing track once the widget has layout; read only while its page is
   really shown (not on ticks for another page, nor while idle or at night); publish the song and its queue as one
   snapshot; and tie a tap to the session that drew the row, so a switch between apps can't play the wrong track.
+- **Windows lock and sleep, review notes** ([#1657](https://github.com/ersinkoc/phonebox/pull/1657)): the
+  keyguard-refusal fixture should make argument five the one under test; return whether the connecting phone was
+  actually handled; phones that already slept stay asleep after unlock; initialize the current Windows lock state
+  before accepting phone connections; send the initial lock value after each WebView load; refresh the lock flag from
+  native standby probes.
 - **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
   the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
   the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay

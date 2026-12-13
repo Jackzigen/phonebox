@@ -671,7 +671,7 @@ returns. A phone paired over Wi-Fi only (no USB) can stay dark until you touch i
 
 ### Follow the computer's lock, sleep and resume (Windows)
 
-**Settings › Display › Kiosk › Follow the computer lock, sleep and resume** is the Windows counterpart of the macOS lock
+**Settings › Device › Kiosk › Follow the computer lock, sleep and resume** is the Windows counterpart of the macOS lock
 option. It is off by default and works over adb (USB or Wi-Fi ADB) on the phone chosen in **Phone connection › Phone
 to use** only; with no phone chosen it does nothing.
 
